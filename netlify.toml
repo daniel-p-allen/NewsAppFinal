@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build --prefix client"
+  publish = "client/build"
+
+[functions]
+  directory = "netlify/functions"
+
+[dev]
+  command = "npm start --prefix client"
+  targetPort = 3000
+  publish = "client/build"
+  port = 8888

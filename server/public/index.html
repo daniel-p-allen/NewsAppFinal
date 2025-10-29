@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Set up the signup form with Bootstrap etc -->
+  <title>Sign up for our Daily Insider publication.</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container mt-5">
+    <h1 class="mb-4">Sign up for our <b>Daily Insider</b> publication.</h1>
+
+    <div id="result" class="alert d-none" role="alert"></div>
+    <!-- Form -->
+    <form id="subscribeForm" novalidate>
+      <div class="mb-3">
+        <label for="firstName" class="form-label">First Name</label>
+        <input type="text" class="form-control" id="firstName" required>
+      </div>
+
+      <div class="mb-3">
+        <label for="lastName" class="form-label">Last Name</label>
+        <input type="text" class="form-control" id="lastName" required>
+      </div>
+
+      <div class="mb-3">
+        <label for="email" class="form-label">Email address</label>
+        <input type="email" class="form-control" id="email" required>
+      </div>
+
+      <button type="submit" class="btn btn-success">Subscribe</button>
+    </form>
+  </div>
+
+  <script>
+    document.getElementById("subscribeForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+
+      const firstName = document.getElementById("firstName").value.trim();
+      const lastName = document.getElementById("lastName").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const result = document.getElementById("result");
+      // Check email
+      const emailRegex = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+      if (!firstName || !lastName || !emailRegex.test(email)) {
+        result.className = "alert alert-danger";
+        result.innerText = "Please enter a valid first name, last name, and email.";
+        result.classList.remove("d-none");
+        return;
+      }
+
+      try {
+        const response = await fetch("/subscribe", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ firstName, lastName, email })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          result.className = "alert alert-success";
+          result.innerText = data.message || "You have successfully subscribed! Check your email for more details shortly!";
+        } else {
+          result.className = "alert alert-danger";
+          result.innerText = data.error?.detail || "Subscription failed.";
+        }
+        result.classList.remove("d-none");
+
+      } catch (error) {
+        result.className = "alert alert-danger";
+        result.innerText = "Network error. Please try again.";
+        result.classList.remove("d-none");
+      }
+    });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
