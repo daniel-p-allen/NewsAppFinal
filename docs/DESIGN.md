@@ -206,6 +206,58 @@ demo path and the UI says so. Nothing throws, nothing is silently skipped.
 `GET /api/config` reports which integrations are live, so the UI labels itself honestly
 rather than pretending.
 
+### Showing what the real call would have been
+
+Degrading quietly is not enough: a reviewer cannot tell "wired but keyless" from "never
+built". So in demo mode the API returns the request it *would* have sent, and the page
+renders it in a labelled panel — endpoint, method and body, with the email address
+redacted.
+
+The redaction is not decoration. The panel is the one place a real address typed into the
+form could end up on screen or in a log, so it is masked at the point of construction
+(`d***@example.com`), never assembled in full and trimmed later.
+
+**Verified against the live documentation on 2026-07-24**, because a demo that shows a
+stale API is worse than one that shows nothing. Both are current and neither carries a
+deprecation notice.
+
+SendGrid — `@sendgrid/mail@8.1.6`, published 2026-06-11, the current release:
+
+```
+POST https://api.sendgrid.com/v3/mail/send      (EU: api.eu.sendgrid.com)
+Authorization: Bearer <SENDGRID_API_KEY>
+{
+  "personalizations": [
+    { "to": [{ "email": "d***@example.com" }],
+      "dynamic_template_data": { "firstName": "Dan" } }
+  ],
+  "from": { "email": "<EMAIL_FROM>" },
+  "template_id": "d-…"
+}
+→ 202 Accepted
+```
+
+Two constraints worth showing in the panel, because both are ways this fails in reality:
+`template_id` must begin with `d-` — v3 supports dynamic templates only, not the legacy
+kind — and `from.email` must be a **verified sender** on the account. The existing code
+calls the SDK's shorthand (`sgMail.send({ to, from, templateId, dynamic_template_data })`),
+which the library maps onto exactly the body above; that shorthand is still current, so no
+call site changes.
+
+Mailchimp — Marketing API v3, unchanged:
+
+```
+POST https://<MAILCHIMP_SERVER>.api.mailchimp.com/3.0/lists/<LIST_ID>/members
+Authorization: apikey <MAILCHIMP_API_KEY>
+{ "email_address": "d***@example.com",
+  "status": "subscribed",
+  "merge_fields": { "FNAME": "Dan", "LNAME": "Allen" } }
+```
+
+Note `@mailchimp/mailchimp_marketing` has not been published since 2022. The code calls the
+REST endpoint directly with `fetch` and so does not depend on it — which, given that dormancy,
+is the better position to be in and is being kept deliberately.
+
 ## 6. Performance requirements
 
 Deliberately modest — this is a demo, and over-engineering it would be its own mistake.
