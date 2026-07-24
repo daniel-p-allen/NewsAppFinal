@@ -1,0 +1,62 @@
+name: checks
+
+# Two jobs, deliberately kept apart.
+#
+# `checks` is static: the credential gate, clean installs, and a production
+# build. It needs nothing running and either passes or something is genuinely
+# wrong — so a flaky test can never mask a real credential leak, and a flaky
+# toolchain install can never mask a broken build.
+#
+# `tests` runs the suite: the API tests start the real server as a process and
+# drive it over HTTP, and the client component tests run under Vitest. No keys,
+# no database service — the server is SQLite in a file the tests supply.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # node:sqlite requires Node >= 22; 24 matches the version this was
+          # developed and tested against.
+          node-version: '24'
+
+      - name: No credentials or personal data in the repository
+        run: ./scripts/check-secrets.sh
+
+      - name: Dependencies install cleanly
+        run: |
+          cd server && npm ci
+          cd ../client && npm ci
+
+      - name: Server sources parse
+        run: |
+          cd server
+          for f in server.js db.js seed.js passwords.js \
+                   middleware/auth.js routes/*.js; do
+            node --check "$f" && echo "  ok  $f"
+          done
+
+      - name: Client builds for production
+        run: cd client && npm run build
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run the test suite
+        run: make test
