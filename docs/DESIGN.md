@@ -200,8 +200,8 @@ demo path and the UI says so. Nothing throws, nothing is silently skipped.
 | Integration | No key set | Key set |
 |---|---|---|
 | Stripe | Panel shows the real `POST /v1/checkout/sessions` request; premium granted locally on "Complete demo checkout" | Real Stripe Checkout, redirect to `session.url` |
-| Mailchimp | Subscription recorded in SQLite, success returned | Real list subscribe |
-| SendGrid | Welcome email logged as "would send", not sent | Real email |
+| Mailchimp | Subscriber recorded in SQLite, panel shows the real `/members` call, success returned | Real list subscribe |
+| SendGrid | Not sent; the panel shows the real `/v3/mail/send` call it would make | Real welcome email |
 
 `GET /api/config` reports which integrations are live, so the UI labels itself honestly
 rather than pretending.
@@ -338,7 +338,16 @@ red.
   M6. And `@stripe/stripe-js` / `@stripe/react-stripe-js` left `package.json`: the redirect
   is a plain `window.location`, so the browser SDK — whose `redirectToCheckout` Stripe has
   now deprecated — is no longer used at all.
-- **M5 — Newsletter** into the API, demo/real modes.
+- **M5 — Newsletter** into the API, demo/real modes. *(done 2026-07-24)* With no Mailchimp
+  key the route records the subscriber in a new `subscribers` table and returns success
+  (D6 — the old route fetched an `undefined` Mailchimp host and failed). The address is
+  masked at the point it is handled — `redactEmail`, `d***@example.com` — so it never
+  reaches the log or the demo panel in full (D7). SendGrid moved to a lazy import, matching
+  Stripe, so a keyless clone need not install it. The form shows both would-be calls,
+  Mailchimp and SendGrid, through the shared `ApiCallPreview` the checkout panel also uses.
+  7 subscribe tests (54 server + 26 client total); four mutants caught, including a raw-email
+  log line and an identity `redactEmail`. The D7 log test reads the server's own captured
+  stdout and asserts the raw address never appears — proven live as well.
 - **M6 — Folio finish.** `npm run demo`, README rewritten against the code, MIT `LICENSE`,
   `check-secrets.sh` + `make check`, CI, screenshots.
 

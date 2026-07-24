@@ -64,6 +64,13 @@ db.exec(`
     tag    TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS subscribers (
+    email     TEXT PRIMARY KEY,
+    firstName TEXT NOT NULL,
+    lastName  TEXT NOT NULL,
+    createdAt INTEGER NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_posts_type_date ON posts(postType, date DESC);
   CREATE INDEX IF NOT EXISTS idx_post_tags_tag   ON post_tags(tag);
 `);

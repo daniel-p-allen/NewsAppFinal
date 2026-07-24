@@ -2,12 +2,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useCurrentUser } from "../auth";
+import ApiCallPreview from "./ApiCallPreview";
 
 export default function SignUpInsider() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState({ text: "", type: "" });
+  const [demo, setDemo] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const { user } = useCurrentUser();
@@ -23,6 +25,7 @@ export default function SignUpInsider() {
 
   const handleSubscribe = async () => {
     setMessage({ text: "", type: "" });
+    setDemo(null);
 
     if (!firstName || !lastName || !email) {
       setMessage({ text: "All fields are required.", type: "error" });
@@ -38,6 +41,9 @@ export default function SignUpInsider() {
         text: data?.message || "✅ Successfully subscribed!",
         type: "success",
       });
+      // In demo mode the response carries the request a keyed server would have
+      // made; showing it is how a reviewer sees the newsletter is wired.
+      if (data?.mode === "demo") setDemo(data.request);
     } catch (err) {
       setMessage({
         text: err.message || "❌ Subscription failed.",
@@ -96,6 +102,28 @@ export default function SignUpInsider() {
         >
           {message.text}
         </p>
+      )}
+
+      {demo && (
+        <div className="mt-3 mx-auto max-w-2xl border border-amber-300 bg-amber-50 rounded-lg p-4 text-left text-xs text-gray-800">
+          <p className="font-semibold text-amber-800 mb-2">
+            With keys set, the server would send:
+          </p>
+          <p className="mb-1 font-medium">Mailchimp — add to the list</p>
+          <ApiCallPreview
+            endpoint={demo.mailchimp.endpoint}
+            params={demo.mailchimp.params}
+          />
+          <p className="mt-3 mb-1 font-medium">SendGrid — welcome email</p>
+          <ApiCallPreview
+            endpoint={demo.sendgrid.endpoint}
+            params={demo.sendgrid.params}
+          />
+          <p className="mt-2 text-gray-600">
+            The email address is masked; the server never puts it in a log or
+            this panel in full.
+          </p>
+        </div>
       )}
     </section>
   );

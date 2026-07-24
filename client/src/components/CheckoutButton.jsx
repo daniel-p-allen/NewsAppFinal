@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
+import ApiCallPreview from "./ApiCallPreview";
 
 // The one place checkout is started. Both the pricing page and the payment
 // page render this, so there is a single behaviour to reason about rather than
@@ -58,21 +59,16 @@ export default function CheckoutButton({ label = "Go Premium", className }) {
 // this is precisely the call a keyed server sends, built server-side so the two
 // cannot disagree.
 function DemoCheckout({ demo, onComplete }) {
-  const { endpoint, params } = demo.request;
-
   return (
     <div className="border border-amber-300 bg-amber-50 rounded-xl p-5 text-left text-sm text-gray-800">
       <p className="font-semibold text-amber-800 mb-1">Demo checkout</p>
       <p className="mb-3">{demo.message}</p>
 
       <p className="mb-1">With a Stripe key set, the server would send:</p>
-      <pre className="bg-white border rounded p-3 overflow-x-auto text-xs leading-relaxed">
-        {endpoint}
-        {"\n"}
-        {Object.entries(params)
-          .map(([key, value]) => `${key}: ${value}`)
-          .join("\n")}
-      </pre>
+      <ApiCallPreview
+        endpoint={demo.request.endpoint}
+        params={demo.request.params}
+      />
 
       <p className="mt-3 text-xs text-gray-600">
         Set <code>STRIPE_SECRET_KEY</code> and <code>STRIPE_PRICE_ID</code> to
