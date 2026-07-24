@@ -199,7 +199,7 @@ demo path and the UI says so. Nothing throws, nothing is silently skipped.
 
 | Integration | No key set | Key set |
 |---|---|---|
-| Stripe | Stub session, premium granted locally, banner reads "Demo checkout — no payment taken" | Real Stripe Checkout |
+| Stripe | Panel shows the real `POST /v1/checkout/sessions` request; premium granted locally on "Complete demo checkout" | Real Stripe Checkout, redirect to `session.url` |
 | Mailchimp | Subscription recorded in SQLite, success returned | Real list subscribe |
 | SendGrid | Welcome email logged as "would send", not sent | Real email |
 
@@ -321,7 +321,23 @@ red.
   stopped working **in silence**. And `ArticleForm` never wrote an author at all, which is
   why article cards had a blank byline — the server now fills it from the token, so the
   fix came free with the swap.
-- **M4 — Payments** into the API, demo/real modes.
+- **M4 — Payments** into the API, demo/real modes. *(done 2026-07-24)* `POST /api/checkout`
+  owns the price (D5) and returns `url` for the redirect (D11); the browser's old
+  `import.meta.env` price (D4) and hard-coded `http://localhost:8888` (D3) are gone. Both
+  the pricing page and the payment page — which each had their own broken copy — now render
+  one `CheckoutButton`. In demo mode it shows the exact Stripe request a keyed server would
+  send, then completes locally so premium unlocks with no key. 7 checkout tests join the
+  suite (48 server + 24 client overall); four mutants planted and caught, including the
+  D11 id-vs-url swap proven against the **client** test, which is where that redirect to
+  `undefined` actually happened.
+
+  Two things beyond the plan. The Netlify function was **not** deferred to M6 after all: it
+  imported a `stripe` package that was never in any `package.json`, so it could not have run
+  in any deployment, and it is fully superseded — leaving it would have left the repo's one
+  "payments" file broken. Deleted now with Dan's agreement; `netlify.toml` still waits for
+  M6. And `@stripe/stripe-js` / `@stripe/react-stripe-js` left `package.json`: the redirect
+  is a plain `window.location`, so the browser SDK — whose `redirectToCheckout` Stripe has
+  now deprecated — is no longer used at all.
 - **M5 — Newsletter** into the API, demo/real modes.
 - **M6 — Folio finish.** `npm run demo`, README rewritten against the code, MIT `LICENSE`,
   `check-secrets.sh` + `make check`, CI, screenshots.

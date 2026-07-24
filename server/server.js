@@ -11,6 +11,7 @@ import { attachUser, usingEphemeralSecret } from "./middleware/auth.js";
 import { authRoutes } from "./routes/auth.js";
 import { postRoutes } from "./routes/posts.js";
 import { userRoutes } from "./routes/users.js";
+import { checkoutRoutes } from "./routes/checkout.js";
 import { subscribeRoutes } from "./routes/subscribe.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +37,7 @@ app.use(attachUser);
 app.use("/api/auth", authRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/checkout", checkoutRoutes);
 app.use("/subscribe", subscribeRoutes);
 
 // Lets the client label itself honestly instead of offering features that

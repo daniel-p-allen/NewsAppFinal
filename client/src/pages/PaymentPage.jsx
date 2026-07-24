@@ -1,35 +1,11 @@
-import React, { useState } from "react";
+import React from "react";
+import CheckoutButton from "../components/CheckoutButton";
 
-// PaymentPage calls our Netlify function to create a Stripe checkout session
+// PaymentPage starts checkout through the API. The Stripe-session request it
+// used to build in the browser — with a priceId from import.meta.env that
+// compiled to undefined (D4), posted to a hard-coded host (D3), reading a url
+// the function never returned (D11) — is gone. CheckoutButton owns all of it.
 export default function PaymentPage() {
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
-
-  const startCheckout = async () => {
-    setErr("");
-    setLoading(true);
-
-    try {
-      const res = await fetch("/.netlify/functions/create-checkout-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          priceId: import.meta.env.VITE_STRIPE_TEST_PRICE_ID,
-          mode: "subscription",
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Checkout failed");
-
-      // Redirect user to Stripe’s hosted checkout page
-      window.location.href = data.url;
-    } catch (e) {
-      setErr(e.message);
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="max-w-xl mx-auto px-6 py-12">
       <h1 className="text-2xl font-bold mb-2">Upgrade to Premium</h1>
@@ -37,15 +13,11 @@ export default function PaymentPage() {
         Premium gives you advanced customization and an analytics dashboard.
       </p>
       <div className="border rounded-xl p-6">
-        <h2 className="text-xl font-semibold mb-2">$5 / month</h2>
-        <button
-          onClick={startCheckout}
-          disabled={loading}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          {loading ? "Redirecting…" : "Proceed to secure checkout"}
-        </button>
-        {err && <p className="text-red-600 mt-3">{err}</p>}
+        <h2 className="text-xl font-semibold mb-4">$5 / month</h2>
+        <CheckoutButton
+          label="Proceed to secure checkout"
+          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
+        />
       </div>
     </div>
   );

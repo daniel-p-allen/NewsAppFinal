@@ -90,6 +90,11 @@ export const api = {
   grantPremium: () =>
     request("/api/users/me/premium", { method: "POST", auth: true }),
 
+  // Returns { mode: "live", url } to redirect to Stripe, or { mode: "demo",
+  // request, successPath } describing the call a keyed server would have made.
+  // The client sends nothing about the price — the server owns it (D5).
+  checkout: () => request("/api/checkout", { method: "POST", auth: true }),
+
   // --- everything else ----------------------------------------------------
   // Which integrations have keys. Booleans only — never a key.
   config: () => request("/api/config"),

@@ -1,48 +1,16 @@
 import React from "react";
-import { loadStripe } from "@stripe/stripe-js"; 
-// Challenge: originally forgot this import → caused "loadStripe is not defined" error.
-// Fix: install @stripe/stripe-js and import loadStripe properly.
+import { useNavigate } from "react-router-dom";
+import CheckoutButton from "../components/CheckoutButton";
 
+// This page used to build a Stripe request in the browser: a hard-coded
+// http://localhost:8888 (D3) and redirectToCheckout with a publishable key
+// from the env, now deprecated by Stripe. All of that is gone. The Premium
+// card renders CheckoutButton, which is the one checkout path in the app.
 export default function PricingPlans() {
-  const handleCheckout = async () => {
-    try {
-      // Debug log to track request lifecycle
-      console.log("Sending checkout request...");
+  const navigate = useNavigate();
 
-      // Challenge: calling relative path (/.netlify/functions/...) failed with 431 errors.
-      // Workaround: explicitly call port 8888 during local testing with CORS headers added in the function.
-      const res = await fetch("http://localhost:8888/.netlify/functions/create-checkout-session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}), // no priceId needed → function uses env vars
-      });
-
-      console.log("Response status:", res.status);
-
-      // Parse JSON safely in case function throws
-      const data = await res.json().catch(() => ({}));
-      console.log("Response JSON:", data);
-
-      // If session created successfully → redirect to Stripe Checkout
-      if (res.ok && data.id) {
-        console.log("Redirecting to Stripe Checkout:", data.id);
-
-        // loadStripe must be imported (missed this step earlier, caused ReferenceError)
-        const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
-
-        // Stripe handles the hosted checkout redirect
-        await stripe.redirectToCheckout({ sessionId: data.id });
-      } else {
-        // Stripe function returned an error (bad/missing env vars, wrong mode, etc.)
-        console.error("Checkout error:", data.error || "Unknown error");
-      }
-    } catch (err) {
-      // Challenge: had CORS and proxy issues here → needed to add headers in the Netlify function
-      console.error("Client error:", err);
-    }
-  };
-
-  // Pricing plans UI definition
+  // Pricing plans UI definition. The Premium plan renders CheckoutButton
+  // instead of a plain button; the Free plan keeps its simple navigation.
   const plans = [
     {
       name: "Free",
@@ -52,7 +20,7 @@ export default function PricingPlans() {
         "Browse and search posts",
         "Community access",
       ],
-      cta: { label: "Stay on Free", action: () => (window.location.href = "/") },
+      cta: { label: "Stay on Free", action: () => navigate("/") },
     },
     {
       name: "Premium",
@@ -63,8 +31,7 @@ export default function PricingPlans() {
         "Content controls",
         "Priority support",
       ],
-      // Challenge: wiring this button up to Stripe session was main task
-      cta: { label: "Go Premium", action: handleCheckout },
+      premium: true,
       highlight: true,
     },
   ];
@@ -100,16 +67,19 @@ export default function PricingPlans() {
                 <li key={f}>• {f}</li>
               ))}
             </ul>
-            <button
-              onClick={p.cta.action}
-              className={`inline-block px-4 py-2 rounded font-semibold ${
-                p.highlight
-                  ? "bg-white text-blue-600 hover:bg-gray-100"
-                  : "bg-blue-600 text-white hover:bg-blue-700"
-              }`}
-            >
-              {p.cta.label}
-            </button>
+            {p.premium ? (
+              <CheckoutButton
+                label="Go Premium"
+                className="inline-block px-4 py-2 rounded font-semibold bg-white text-blue-600 hover:bg-gray-100 disabled:opacity-60"
+              />
+            ) : (
+              <button
+                onClick={p.cta.action}
+                className="inline-block px-4 py-2 rounded font-semibold bg-blue-600 text-white hover:bg-blue-700"
+              >
+                {p.cta.label}
+              </button>
+            )}
           </div>
         ))}
       </div>
