@@ -1,12 +1,15 @@
+# Paths and ports updated for Vite: the build output is dist/, not build/, and
+# the dev server listens on 5173 rather than 3000. Whether this file is deleted
+# outright is a decision deferred to M6 — see docs/DESIGN.md §9.
 [build]
   command = "npm run build --prefix client"
-  publish = "client/build"
+  publish = "client/dist"
 
 [functions]
   directory = "netlify/functions"
 
 [dev]
-  command = "npm start --prefix client"
-  targetPort = 3000
-  publish = "client/build"
+  command = "npm run dev --prefix client"
+  targetPort = 5173
+  publish = "client/dist"
   port = 8888

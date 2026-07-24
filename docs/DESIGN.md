@@ -61,6 +61,15 @@ It proceeds on the remaining merits:
 - The production bundle is **507 kB gzipped** for an app of this size.
 - `Daniel-Allen-Website` already uses Vite and Vitest, so one toolchain covers the folio.
 
+**Measured after the migration (2026-07-24).** The audit count fell from 31 to **3
+moderate**, all in one chain — `react-syntax-highlighter → refractor → prismjs` — which is
+an application dependency, not a build tool, so it survives any change of bundler.
+
+The bundle did **not** shrink: 507.61 kB gzipped before, 507.61 kB after. That was never
+a claim made for the migration, and it is recorded here so no one later assumes otherwise.
+The weight is Firebase and the syntax highlighter, not the bundler. Removing Firebase at
+M3 is what will move that number.
+
 ### Why there is no deployment
 
 Netlify cannot host a long-running Express process, and SQLite does not persist on
@@ -146,6 +155,10 @@ production build. Each one gets a test.
 | D14 | Premium dashboard renders entirely fabricated numbers while the README sells it as the paid feature | `pages/PremiumDashboard.jsx` |
 | D15 | NavBar search box has no state and no handler — dead UI | `components/NavBar.jsx:44` |
 
+**D9 is closed by M1** and **D4 is half-closed by it**: under Vite `import.meta.env` is real
+syntax, so `priceId` now carries a value instead of `undefined`. It still goes nowhere,
+because the Netlify function ignores it (D5). Both are finished properly at M4.
+
 D1 and D2 become server-enforced: `/api/users` requires a valid token **and** an admin flag
 held in the database, not an email string compared in the browser.
 
@@ -204,7 +217,14 @@ red.
 - **M0 — Verify and prepare.** *(done 2026-07-24)* `v0-firebase` tagged and pushed;
   `rewrite/local-backend` branched; CRA build tested on Node 24; `node:sqlite` confirmed;
   D3/D4 behaviour confirmed against a real bundle.
-- **M1 — Vite migration**, Firebase still in place. One variable at a time.
+- **M1 — Vite migration**, Firebase still in place. *(done 2026-07-24)* One variable at a
+  time. `react-scripts` out; `vite` + `@vitejs/plugin-react` + `vitest` in. `index.html`
+  moved to `client/`, the JSX-bearing `.js` files renamed `.jsx`, `REACT_APP_*` →
+  `VITE_*`, CRA boilerplate (`reportWebVitals`, `logo.svg`, `setupTests.js`) deleted, and
+  the "learn react" stub replaced by a real test (D10). Build, dev server, production
+  preview and the test suite all verified. **D9 is fixed as a side effect**: Vite serves
+  on 5173, so nothing contends with Express on 3000, and CRA's `proxy` field — which Vite
+  does not read — is replaced by an explicit proxy in `vite.config.js`.
 - **M2 — Backend.** Schema, seed, routes, JWT middleware. Client untouched.
 - **M3 — Client swap.** `api.js` + `auth.js`, all call sites, Firebase removed.
   **The irreversible step.**

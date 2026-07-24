@@ -28,7 +28,7 @@ export default function PricingPlans() {
         console.log("Redirecting to Stripe Checkout:", data.id);
 
         // loadStripe must be imported (missed this step earlier, caused ReferenceError)
-        const stripe = await loadStripe(process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY);
+        const stripe = await loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
 
         // Stripe handles the hosted checkout redirect
         await stripe.redirectToCheckout({ sessionId: data.id });
