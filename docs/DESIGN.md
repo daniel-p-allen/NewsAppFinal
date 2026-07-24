@@ -93,9 +93,34 @@ server/
   server.js            Express wiring; serves the built client in demo mode
   db.js                node:sqlite, ./data/news.db, schema created on boot
   seed.js              demo users, articles and questions
-  routes/              auth, articles, users, checkout, subscribe
-  middleware/auth.js   JWT verify, requireAuth, requireAdmin
+  passwords.js         scrypt hashing, added at M2
+  routes/              auth, posts, users, checkout, subscribe
+  middleware/auth.js   token issuing, requireAuth, requireAdmin
 ```
+
+Two notes from building it. The routes file is `posts.js`, not `articles.js`: the Firestore
+collection was literally named `articles` but held **both** articles and questions, keyed by
+`postType`. The table is named for what it holds. And password hashing sits in its own
+`passwords.js` rather than inside the middleware, so that "how a password is stored" and
+"who is allowed through" stay separate things to read.
+
+### Authentication, since Firebase Auth is going
+
+No third-party service replaces it, because any of them would reintroduce the thing this
+rewrite removes: an account a reviewer has to create.
+
+- Passwords are hashed with `scrypt` from `node:crypto` — not bcrypt or argon2, which are
+  native modules that must compile on the reviewer's machine (C2 again).
+- A login returns a signed JWT. Only the user id is trusted from it; the admin flag is read
+  from the database on every request, so a privilege change takes effect at once.
+- With no `JWT_SECRET` set the server generates a random one per process. Sessions then do
+  not survive a restart, which is correct for a demo and leaves no default signing secret in
+  the repository for anyone to forge tokens with.
+
+Hand-written authentication would be the wrong choice in production and the README says so.
+It is the right choice here, and the part that actually matters — that authorization is
+decided on the server from a value the user cannot set — does not depend on who issues the
+token.
 
 `src/firebase.js` is deleted; `firebase` leaves `package.json`.
 
@@ -225,7 +250,10 @@ red.
   preview and the test suite all verified. **D9 is fixed as a side effect**: Vite serves
   on 5173, so nothing contends with Express on 3000, and CRA's `proxy` field — which Vite
   does not read — is replaced by an explicit proxy in `vite.config.js`.
-- **M2 — Backend.** Schema, seed, routes, JWT middleware. Client untouched.
+- **M2 — Backend.** *(done 2026-07-24)* Schema, seed, routes, JWT middleware. Client
+  untouched. 34 API tests, all green; six mutants planted in a scratch copy and all six
+  caught. Verified booting with **no environment variables at all**: it serves seeded
+  articles and returns 401 on `/api/users`.
 - **M3 — Client swap.** `api.js` + `auth.js`, all call sites, Firebase removed.
   **The irreversible step.**
 - **M4 — Payments** into the API, demo/real modes.
