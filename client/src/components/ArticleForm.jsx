@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { auth, db } from "../firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { api } from "../api";
 import ReactMarkdown from "react-markdown";
 
 // We use the modern maintained wrapper @uiw/react-codemirror.
@@ -9,7 +8,7 @@ import ReactMarkdown from "react-markdown";
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
 
-// ArticleForm lets users create a new article and save it to Firestore.
+// ArticleForm lets users create a new article and post it to the API.
 export default function ArticleForm() {
   const [title, setTitle] = useState("");
   const [abstract, setAbstract] = useState("");
@@ -38,7 +37,7 @@ export default function ArticleForm() {
     }
   };
 
-  // Submit article to Firestore
+  // Submit the article
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -49,15 +48,17 @@ export default function ArticleForm() {
         .map((t) => t.trim())
         .filter((t) => t !== "");
 
-      await addDoc(collection(db, "articles"), {
-        uid: auth.currentUser ? auth.currentUser.uid : null,
+      // The author and the date are set by the server from the token, so they
+      // are no longer sent. Previously this posted uid from the browser and
+      // left the author's name off an article entirely, which is why article
+      // cards showed a blank byline.
+      await api.createPost({
         postType: "article",
         title,
         abstract,
         body, // Markdown text from CodeMirror
         tags: tagsArray,
         imageData,
-        date: serverTimestamp(),
       });
 
       alert("Your article has been submitted and saved!");
@@ -71,8 +72,12 @@ export default function ArticleForm() {
 
       navigate("/");
     } catch (err) {
-      console.error("Error saving article:", err);
-      alert("Error saving article. Check console.");
+      if (err.sessionExpired) {
+        alert("Your session has expired. Please log in again.");
+        navigate("/login");
+      } else {
+        alert(err.message || "Could not save your article. Please try again.");
+      }
     } finally {
       setLoading(false);
     }

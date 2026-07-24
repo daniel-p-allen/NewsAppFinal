@@ -1,23 +1,19 @@
 import { useEffect, useState } from "react";
-import { collection, query, orderBy, limit, getDocs, where } from "firebase/firestore";
-import { db } from "../firebase";
+import { Link } from "react-router-dom";
+import { api } from "../api";
 import ArticleCard from "./ArticleCard";
 
-// This section displays up to 3 recent article cards from Firestore
+// This section displays the four most recent article cards.
 export default function FeaturedArticlesSection() {
   const [articles, setArticles] = useState([]);
 
   useEffect(() => {
     const fetchArticles = async () => {
       try {
-        const q = query(
-          collection(db, "articles"),
-          where("postType", "==", "article"),
-          orderBy("date", "desc"),
-          limit(4)
-        );
-        const snap = await getDocs(q);
-        setArticles(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+        // The ordering and the limit of four moved to the server; the query
+        // that expressed them here was a Firestore one.
+        const { posts } = await api.listPosts({ postType: "article", limit: 4 });
+        setArticles(posts);
       } catch (err) {
         console.error("Error fetching articles:", err);
       }
@@ -37,7 +33,12 @@ export default function FeaturedArticlesSection() {
           <ArticleCard key={item.id} {...item} />
         ))}
       </div>
-      <button className="mt-4 px-4 py-2 bg-gray-300 rounded">See all articles (inactive)</button>
+      <Link
+        to="/articles"
+        className="inline-block mt-4 px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+      >
+        See all articles
+      </Link>
     </section>
   );
 }

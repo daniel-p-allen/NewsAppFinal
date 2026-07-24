@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useState } from "react";
+import { api } from "../api";
 
 // Simple pie chart component using SVG arcs
 function PieChart({ data, size = 220 }) {
@@ -32,26 +33,42 @@ function PieChart({ data, size = 220 }) {
   );
 }
 
-// Dashboard shows mock stats — later can be swapped with Firestore queries
+// D14 is fixed here: the figures were hardcoded constants (200/80/120/…);
+// they are now real counts from GET /api/stats. The pie chart and tiles were
+// always genuine components — only their data was invented.
 export default function PremiumDashboard() {
-  // Generate fake but plausible analytics for demonstration
-  const stats = useMemo(() => {
-    const totalPosts = 200;
-    const totalQuestions = 80;
-    const totalArticles = 120;
-    const yourQuestions = 10;
-    const yourArticles = 6;
-    const yourAnswered = 8;
-    const yourOutstanding = 2;
-    return {
-      breakdown: [
-        { label: "Questions", value: totalQuestions, color: "#0b5fff" },
-        { label: "Articles", value: totalArticles, color: "#10b981" },
-      ],
-      totals: { totalPosts, totalQuestions, totalArticles },
-      you: { yourQuestions, yourArticles, yourAnswered, yourOutstanding },
-    };
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .stats()
+      .then(setData)
+      .catch((e) => setError(e.message || "Could not load statistics."));
   }, []);
+
+  if (error) {
+    return <p className="max-w-5xl mx-auto px-6 py-12 text-red-600">{error}</p>;
+  }
+  if (!data) {
+    return <p className="max-w-5xl mx-auto px-6 py-12 text-gray-500">Loading…</p>;
+  }
+
+  const stats = {
+    breakdown: [
+      { label: "Questions", value: data.totals.questions, color: "#0b5fff" },
+      { label: "Articles", value: data.totals.articles, color: "#10b981" },
+    ],
+    totals: {
+      totalPosts: data.totals.posts,
+      totalQuestions: data.totals.questions,
+      totalArticles: data.totals.articles,
+    },
+    you: {
+      yourQuestions: data.you.questions,
+      yourArticles: data.you.articles,
+    },
+  };
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-12 space-y-6">
@@ -92,12 +109,12 @@ export default function PremiumDashboard() {
             <p className="text-2xl font-bold">{stats.you.yourArticles}</p>
           </div>
           <div className="border rounded-xl p-4 bg-white">
-            <p className="text-sm text-gray-600">Answered</p>
-            <p className="text-2xl font-bold">{stats.you.yourAnswered}</p>
+            <p className="text-sm text-gray-600">All Questions</p>
+            <p className="text-2xl font-bold">{stats.totals.totalQuestions}</p>
           </div>
           <div className="border rounded-xl p-4 bg-white">
-            <p className="text-sm text-gray-600">Outstanding</p>
-            <p className="text-2xl font-bold">{stats.you.yourOutstanding}</p>
+            <p className="text-sm text-gray-600">All Articles</p>
+            <p className="text-2xl font-bold">{stats.totals.totalArticles}</p>
           </div>
         </div>
       </div>

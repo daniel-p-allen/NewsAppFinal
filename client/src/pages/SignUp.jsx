@@ -1,9 +1,7 @@
 // src/pages/SignUp.jsx
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { auth, db } from "../firebase";
-import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { api } from "../api";
 
 export default function SignUp() {
   const [firstName, setFirstName] = useState("");
@@ -24,37 +22,18 @@ export default function SignUp() {
     }
 
     try {
-      // 1) Create the account (this signs the user in)
-      const cred = await createUserWithEmailAndPassword(auth, email, password);
-
-      // 2) Save profile to Firestore
-      try {
-        await setDoc(doc(db, "users", cred.user.uid), {
-          firstName,
-          lastName,
-          email,
-          isPremium: false, // new users always start with Premium disabled
-        });
-      } catch (firestoreErr) {
-        console.error(
-          "Firestore write failed:",
-          firestoreErr?.code,
-          firestoreErr?.message
-        );
-      }
-
-      // 3) Redirect to Login page after signup (per requirements)
-      await signOut(auth);
+      // The account and the profile were two writes that could half-succeed —
+      // an auth user with no profile row if the second one failed, which the
+      // old code caught and logged but carried on from. It is now one request.
+      //
+      // Signup does not sign you in, matching the previous behaviour of
+      // registering and then immediately signing out.
+      await api.signup({ firstName, lastName, email, password });
       navigate("/login");
-
-    } catch (authErr) {
-      console.error("Auth error:", authErr?.code, authErr?.message);
-      const map = {
-        "auth/email-already-in-use": "Email already in use.",
-        "auth/invalid-email": "Invalid email address.",
-        "auth/weak-password": "Password must be at least 6 characters.",
-      };
-      setErr(map[authErr?.code] || "Registration failed. Please try again.");
+    } catch (signupErr) {
+      // The server already returns a sentence fit to show a person, so there
+      // is no error-code table to keep in step with it.
+      setErr(signupErr.message || "Registration failed. Please try again.");
     }
   };
 

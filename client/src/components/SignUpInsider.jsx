@@ -1,53 +1,42 @@
 // client/src/components/SignUpInsider.jsx
 import { useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../firebase";
+import { useLocation } from "react-router-dom";
+import { api } from "../api";
+import { useCurrentUser } from "../auth";
+import ApiCallPreview from "./ApiCallPreview";
 
 export default function SignUpInsider() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState({ text: "", type: "" });
+  const [demo, setDemo] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Load signed-in user's profile if available
+  const { user } = useCurrentUser();
+  const location = useLocation();
+
+  // Prefill from the signed-in user. The Firestore lookup and its displayName
+  // fallback are gone: the session already carries the name and address, so
+  // there is nothing to go and fetch.
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        setFirstName("");
-        setLastName("");
-        setEmail("");
-        return;
-      }
+    setFirstName(user?.firstName ?? "");
+    setLastName(user?.lastName ?? "");
+    setEmail(user?.email ?? "");
+  }, [user]);
 
-      try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        if (snap.exists()) {
-          const { firstName = "", lastName = "", email = user.email || "" } =
-            snap.data();
-          setFirstName(firstName);
-          setLastName(lastName);
-          setEmail(email);
-          return;
-        }
-      } catch (e) {
-        console.warn("Could not read Firestore user profile:", e?.message);
-      }
-
-      // Fallback if no Firestore doc
-      const dn = (user.displayName || "").trim();
-      const [fn = "", ln = ""] = dn ? dn.split(/\s+/, 2) : [];
-      setFirstName(fn);
-      setLastName(ln);
-      setEmail(user.email || "");
-    });
-
-    return () => unsub();
-  }, []);
+  // The footer is part of the shared Layout, so this one component instance
+  // lives across every page. Without this, a success message and its demo
+  // panel stayed open after navigating to an unrelated page. Clear them on
+  // each route change.
+  useEffect(() => {
+    setMessage({ text: "", type: "" });
+    setDemo(null);
+  }, [location.pathname]);
 
   const handleSubscribe = async () => {
     setMessage({ text: "", type: "" });
+    setDemo(null);
 
     if (!firstName || !lastName || !email) {
       setMessage({ text: "All fields are required.", type: "error" });
@@ -57,29 +46,20 @@ export default function SignUpInsider() {
     try {
       setLoading(true);
 
-      const res = await fetch("/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email }),
+      const data = await api.subscribe({ firstName, lastName, email });
+
+      setMessage({
+        text: data?.message || "✅ Successfully subscribed!",
+        type: "success",
       });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (res.ok) {
-        setMessage({
-          text:
-            data.message ||
-            "✅ Successfully subscribed! Check your inbox.",
-          type: "success",
-        });
-      } else {
-        setMessage({
-          text: data.error || "❌ Subscription failed.",
-          type: "error",
-        });
-      }
+      // In demo mode the response carries the request a keyed server would have
+      // made; showing it is how a reviewer sees the newsletter is wired.
+      if (data?.mode === "demo") setDemo(data.request);
     } catch (err) {
-      setMessage({ text: "❌ Error connecting to server.", type: "error" });
+      setMessage({
+        text: err.message || "❌ Subscription failed.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -133,6 +113,28 @@ export default function SignUpInsider() {
         >
           {message.text}
         </p>
+      )}
+
+      {demo && (
+        <div className="mt-3 mx-auto max-w-2xl border border-amber-300 bg-amber-50 rounded-lg p-4 text-left text-xs text-gray-800">
+          <p className="font-semibold text-amber-800 mb-2">
+            With keys set, the server would send:
+          </p>
+          <p className="mb-1 font-medium">Mailchimp — add to the list</p>
+          <ApiCallPreview
+            endpoint={demo.mailchimp.endpoint}
+            params={demo.mailchimp.params}
+          />
+          <p className="mt-3 mb-1 font-medium">SendGrid — welcome email</p>
+          <ApiCallPreview
+            endpoint={demo.sendgrid.endpoint}
+            params={demo.sendgrid.params}
+          />
+          <p className="mt-2 text-gray-600">
+            The email address is masked; the server never puts it in a log or
+            this panel in full.
+          </p>
+        </div>
       )}
     </section>
   );

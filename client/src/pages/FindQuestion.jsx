@@ -1,14 +1,7 @@
 // src/pages/FindQuestion.jsx
 import { useState, useEffect } from "react";
-import { auth, db } from "../firebase";
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-  deleteDoc,
-  doc,
-} from "firebase/firestore";
+import { api } from "../api";
+import { useCurrentUser } from "../auth";
 
 export default function FindQuestion() {
   const [questions, setQuestions] = useState([]);
@@ -20,21 +13,22 @@ export default function FindQuestion() {
   const [expanded, setExpanded] = useState({});
   const [allTags, setAllTags] = useState([]);
 
+  const { user } = useCurrentUser();
+
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        // Fetch all questions without ordering
-        const q = query(
-          collection(db, "articles"),
-          where("postType", "==", "question")
-        );
-        const snap = await getDocs(q);
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setQuestions(list);
+        // The page filters and sorts client-side, so it asks for the lot
+        // rather than the four the home page wants.
+        const { posts } = await api.listPosts({
+          postType: "question",
+          limit: 100,
+        });
+        setQuestions(posts);
 
         // Collect unique tags
         const tags = Array.from(
-          new Set(list.flatMap((q) => (q.tags ? q.tags : [])))
+          new Set(posts.flatMap((q) => (q.tags ? q.tags : [])))
         );
         setAllTags(tags);
       } catch (err) {
@@ -48,14 +42,18 @@ export default function FindQuestion() {
   }, []);
 
   const handleDelete = async (id) => {
-    const confirm = window.confirm("Are you sure you want to delete this question?");
-    if (!confirm) return;
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this question?"
+    );
+    if (!confirmed) return;
     try {
-      await deleteDoc(doc(db, "articles", id));
+      // The server allows this only for the author or an administrator. The
+      // Firestore version let any signed-in user delete anyone's question.
+      await api.deletePost(id);
       setQuestions((prev) => prev.filter((q) => q.id !== id));
-      console.log("Deleted posts for this question (placeholder).");
     } catch (err) {
-      console.error("Error deleting question:", err);
+      console.error("Error deleting question:", err.message);
+      alert(err.message || "Could not delete the question.");
     }
   };
 
@@ -79,26 +77,25 @@ export default function FindQuestion() {
         : true;
 
       // date filter
+      //
+      // date used to be a Firestore Timestamp, so this called q.date.toDate().
+      // It is now milliseconds since the epoch. Worth noting that the guards
+      // were written as `if (q.date?.toDate)` — had they been left in place
+      // against a plain number the condition would simply never hold, and both
+      // the filter and the sort below would have stopped working in silence.
       let matchesDate = true;
-      if (filterDate && q.date?.toDate) {
-        const posted = q.date.toDate();
-        if (filterDate === "day") {
-          matchesDate = (now - posted) / (1000 * 60 * 60 * 24) <= 1;
-        } else if (filterDate === "week") {
-          matchesDate = (now - posted) / (1000 * 60 * 60 * 24) <= 7;
-        } else if (filterDate === "month") {
-          matchesDate = (now - posted) / (1000 * 60 * 60 * 24) <= 30;
-        }
+      if (filterDate && typeof q.date === "number") {
+        const ageInDays = (now - q.date) / (1000 * 60 * 60 * 24);
+        if (filterDate === "day") matchesDate = ageInDays <= 1;
+        else if (filterDate === "week") matchesDate = ageInDays <= 7;
+        else if (filterDate === "month") matchesDate = ageInDays <= 30;
       }
 
       return matchesText && matchesTag && matchesDate;
     })
-    .sort((a, b) => {
-      if (!a.date?.toDate || !b.date?.toDate) return 0;
-      return sortOrder === "desc"
-        ? b.date.toDate() - a.date.toDate()
-        : a.date.toDate() - b.date.toDate();
-    });
+    .sort((a, b) =>
+      sortOrder === "desc" ? b.date - a.date : a.date - b.date
+    );
 
   return (
     <div className="bg-white text-black font-sans min-h-screen flex flex-col">
@@ -182,7 +179,10 @@ export default function FindQuestion() {
             >
               <div className="flex justify-between items-center">
                 <h2 className="font-bold text-lg">{q.title}</h2>
-                {auth.currentUser && (
+                {/* Shown to the author and to administrators. The server
+                    enforces the same rule; this only avoids offering a button
+                    that would be refused. */}
+                {(q.uid === user?.id || user?.isAdmin) && (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();

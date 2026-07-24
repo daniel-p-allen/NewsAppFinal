@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { collection, query, orderBy, limit, getDocs, where } from "firebase/firestore";
-import { db } from "../firebase";
+import { Link } from "react-router-dom";
+import { api } from "../api";
 import QuestionCard from "./QuestionCard";
 
 // Displays recent questions on the homepage
@@ -10,14 +10,11 @@ export default function FeaturedQuestionsSection() {
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
-        const q = query(
-          collection(db, "articles"),
-          where("postType", "==", "question"),
-          orderBy("date", "desc"),
-          limit(4)
-        );
-        const snap = await getDocs(q);
-        setQuestions(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+        const { posts } = await api.listPosts({
+          postType: "question",
+          limit: 4,
+        });
+        setQuestions(posts);
       } catch (err) {
         console.error("Error fetching questions:", err);
       }
@@ -37,7 +34,12 @@ export default function FeaturedQuestionsSection() {
           <QuestionCard key={q.id} {...q} />
         ))}
       </div>
-      <button className="mt-4 px-4 py-2 bg-gray-300 rounded">See all questions (inactive)</button>
+      <Link
+        to="/find-question"
+        className="inline-block mt-4 px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+      >
+        See all questions
+      </Link>
     </section>
   );
 }

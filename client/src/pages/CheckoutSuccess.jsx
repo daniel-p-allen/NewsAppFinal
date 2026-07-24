@@ -1,30 +1,29 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { auth } from "../firebase";
-import { getFirestore, doc, setDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { api } from "../api";
+import { refreshCurrentUser, useCurrentUser } from "../auth";
 
 export default function CheckoutSuccess() {
-  const db = getFirestore();
+  const { user, loading } = useCurrentUser();
+  const [error, setError] = useState("");
 
+  // D13 in miniature: this file called getFirestore() a second time, giving it
+  // a handle configured independently of the one in firebase.js. It also wrote
+  // isPremium straight from the browser, so anyone who opened this URL granted
+  // themselves premium. Now it asks the server, which decides from the token.
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        try {
-          // safer than updateDoc → creates field if missing
-          const userRef = doc(db, "users", user.uid);
-          await setDoc(userRef, { isPremium: true }, { merge: true });
-          console.log("✅ User marked as premium in Firestore");
-        } catch (err) {
-          console.error("❌ Error updating premium status:", err);
-        }
-      } else {
-        console.warn("No authenticated user found after checkout.");
-      }
-    });
+    if (loading || !user) return;
 
-    return () => unsubscribe();
-  }, [db]);
+    const grant = async () => {
+      try {
+        await api.grantPremium();
+        await refreshCurrentUser(); // so the navigation bar updates at once
+      } catch (err) {
+        setError(err.message || "Could not activate your subscription.");
+      }
+    };
+    grant();
+  }, [loading, user]);
 
   return (
     <div className="max-w-xl mx-auto text-center py-16">
@@ -32,6 +31,8 @@ export default function CheckoutSuccess() {
       <p className="text-gray-600 mb-8">
         Your subscription is now active. Thank you for upgrading!
       </p>
+
+      {error && <p className="text-red-600 mb-6">{error}</p>}
 
       <Link
         to="/premium/dashboard"

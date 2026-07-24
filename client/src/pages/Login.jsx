@@ -1,58 +1,32 @@
 // src/pages/Login.jsx
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import {
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-} from "firebase/auth";
-import { auth, db } from "../firebase";
-import { collection, getDocs, deleteDoc, doc } from "firebase/firestore";
+import { signIn, signOut, useCurrentUser } from "../auth";
 
 export default function Login() {
   // Local state for form fields and errors
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
-  const [user, setUser] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [isAdmin, setIsAdmin] = useState(false);
+
+  const { user, loading } = useCurrentUser();
+  const isAdmin = Boolean(user?.isAdmin);
 
   const navigate = useNavigate();
 
-  // Set up an auth listener when the component mounts
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      if (currentUser && currentUser.email === "admin@admin.com") {
-        setIsAdmin(true);
-      } else {
-        setIsAdmin(false);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // Load users from Firestore
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const snap = await getDocs(collection(db, "users"));
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setUsers(list);
-      } catch (e) {
-        console.error("Error loading users", e);
-      }
-    };
-    fetchUsers();
-  }, []);
+  // D1 and D2, the two worst defects in this repository, were both here: this
+  // page used to fetch the entire users collection on mount — before anyone had
+  // signed in — and render every name and email, and it decided admin by
+  // comparing an email string in the browser. User management is now its own
+  // admin-guarded page at /admin/users, reached from the nav, and the list is
+  // an administrators-only endpoint the server enforces.
 
   // Handle login form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signIn(email, password);
       navigate("/"); // Redirect to home on success
     } catch {
       setErr("Invalid email or password.");
@@ -60,46 +34,14 @@ export default function Login() {
   };
 
   // Handle sign-out when the user is already logged in
-  const handleSignOut = async () => {
-    try {
-      await signOut(auth);
-      setUser(null); // Clear the user state after sign-out
-      setIsAdmin(false); // Reset admin flag
-      navigate("/login"); // Stay on login page after sign-out
-    } catch (error) {
-      console.error("Sign out error:", error);
-    }
+  const handleSignOut = () => {
+    signOut();
+    navigate("/login"); // Stay on login page after sign-out
   };
 
-  // Handle user deletion
-  const handleDeleteUser = async (userId, firstName) => {
-    const confirm = window.confirm(
-      `Do you want to remove ${firstName} and associated data?`
-    );
-    if (!confirm) return;
-
-    if (!isAdmin) {
-      alert("You must be logged in as admin to delete users.");
-      return;
-    }
-
-    try {
-      // Delete Firestore user doc
-      await deleteDoc(doc(db, "users", userId));
-
-      // Placeholder for post deletion
-      console.log("Deleted posts for user:", userId);
-
-      // TODO: Delete from Firebase Authentication (requires Admin SDK, not client-side)
-      console.log("Deleted auth account for:", userId);
-
-      // Update UI list
-      setUsers(users.filter((u) => u.id !== userId));
-    } catch (err) {
-      console.error("Error deleting user", err);
-      alert("Could not delete user.");
-    }
-  };
+  if (loading) {
+    return <p className="p-6 text-gray-500">Loading…</p>;
+  }
 
   return (
     <div className="max-w-md mx-auto mt-10 p-6 bg-white rounded shadow">
@@ -113,7 +55,10 @@ export default function Login() {
           </p>
           {isAdmin && (
             <p className="text-blue-600 font-semibold">
-              You are logged in as Admin.
+              You are logged in as Admin.{" "}
+              <Link to="/admin/users" className="underline">
+                Manage users
+              </Link>
             </p>
           )}
           <button
@@ -185,24 +130,6 @@ export default function Login() {
           </p>
         </>
       )}
-
-      {/* User Mgmt Section */}
-      <div className="mt-6">
-        <h2 className="text-lg font-bold mb-2">User Mgmt.</h2>
-        <ul>
-          {users.map((u) => (
-            <li key={u.id} className="flex justify-between items-center mb-1">
-              <span>{u.firstName}</span>
-              <button
-                onClick={() => handleDeleteUser(u.id, u.firstName)}
-                className="text-red-500 hover:text-red-700"
-              >
-                X
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }
