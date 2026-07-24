@@ -1,35 +1,15 @@
 import { Link } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { auth } from "../firebase";
-import { getFirestore, doc, getDoc } from "firebase/firestore";
-
-const db = getFirestore();
+import { useState } from "react";
+import { useCurrentUser } from "../auth";
 
 export default function NavBar() {
-  const [isPremium, setIsPremium] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      if (user) {
-        try {
-          const snap = await getDoc(doc(db, "users", user.uid));
-          if (snap.exists() && snap.data().isPremium === true) {
-            setIsPremium(true);
-          } else {
-            setIsPremium(false);
-          }
-        } catch (err) {
-          console.error("Error fetching user premium status:", err);
-          setIsPremium(false);
-        }
-      } else {
-        setIsPremium(false);
-      }
-    });
-
-    return unsubscribe;
-  }, []);
+  // D13. This file used to call getFirestore() itself, giving the app a third
+  // database handle initialised differently from the two others, then fetched
+  // the user's profile to learn one boolean. The session already carries it.
+  const { user } = useCurrentUser();
+  const isPremium = Boolean(user?.isPremium);
 
   return (
     <nav className="flex items-center justify-between bg-gray-100 px-6 py-4 shadow">

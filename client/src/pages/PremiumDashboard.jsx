@@ -32,7 +32,8 @@ function PieChart({ data, size = 220 }) {
   );
 }
 
-// Dashboard shows mock stats — later can be swapped with Firestore queries
+// Dashboard shows sample figures. They are not read from the database — see
+// D14 in docs/DESIGN.md, which is a decision still open at M6.
 export default function PremiumDashboard() {
   // Generate fake but plausible analytics for demonstration
   const stats = useMemo(() => {

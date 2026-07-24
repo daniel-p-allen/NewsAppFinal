@@ -1,8 +1,7 @@
 // client/src/components/SignUpInsider.jsx
 import { useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../firebase";
+import { api } from "../api";
+import { useCurrentUser } from "../auth";
 
 export default function SignUpInsider() {
   const [firstName, setFirstName] = useState("");
@@ -11,40 +10,16 @@ export default function SignUpInsider() {
   const [message, setMessage] = useState({ text: "", type: "" });
   const [loading, setLoading] = useState(false);
 
-  // Load signed-in user's profile if available
+  const { user } = useCurrentUser();
+
+  // Prefill from the signed-in user. The Firestore lookup and its displayName
+  // fallback are gone: the session already carries the name and address, so
+  // there is nothing to go and fetch.
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        setFirstName("");
-        setLastName("");
-        setEmail("");
-        return;
-      }
-
-      try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        if (snap.exists()) {
-          const { firstName = "", lastName = "", email = user.email || "" } =
-            snap.data();
-          setFirstName(firstName);
-          setLastName(lastName);
-          setEmail(email);
-          return;
-        }
-      } catch (e) {
-        console.warn("Could not read Firestore user profile:", e?.message);
-      }
-
-      // Fallback if no Firestore doc
-      const dn = (user.displayName || "").trim();
-      const [fn = "", ln = ""] = dn ? dn.split(/\s+/, 2) : [];
-      setFirstName(fn);
-      setLastName(ln);
-      setEmail(user.email || "");
-    });
-
-    return () => unsub();
-  }, []);
+    setFirstName(user?.firstName ?? "");
+    setLastName(user?.lastName ?? "");
+    setEmail(user?.email ?? "");
+  }, [user]);
 
   const handleSubscribe = async () => {
     setMessage({ text: "", type: "" });
@@ -57,29 +32,17 @@ export default function SignUpInsider() {
     try {
       setLoading(true);
 
-      const res = await fetch("/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email }),
+      const data = await api.subscribe({ firstName, lastName, email });
+
+      setMessage({
+        text: data?.message || "✅ Successfully subscribed!",
+        type: "success",
       });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (res.ok) {
-        setMessage({
-          text:
-            data.message ||
-            "✅ Successfully subscribed! Check your inbox.",
-          type: "success",
-        });
-      } else {
-        setMessage({
-          text: data.error || "❌ Subscription failed.",
-          type: "error",
-        });
-      }
     } catch (err) {
-      setMessage({ text: "❌ Error connecting to server.", type: "error" });
+      setMessage({
+        text: err.message || "❌ Subscription failed.",
+        type: "error",
+      });
     } finally {
       setLoading(false);
     }

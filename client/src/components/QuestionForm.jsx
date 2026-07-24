@@ -1,39 +1,19 @@
 // src/components/QuestionForm.jsx
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { auth, db } from "../firebase";
-import { collection, addDoc, serverTimestamp, doc, getDoc } from "firebase/firestore";
+import { api } from "../api";
 
 export default function QuestionForm() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
   const [loading, setLoading] = useState(false);
-  const [author, setAuthor] = useState({ firstName: "", lastName: "" });
 
   const navigate = useNavigate();
 
-  // Fetch the current user's name from Firestore when logged in
-  useEffect(() => {
-    const fetchUser = async () => {
-      if (auth.currentUser) {
-        try {
-          const userRef = doc(db, "users", auth.currentUser.uid);
-          const snap = await getDoc(userRef);
-          if (snap.exists()) {
-            const data = snap.data();
-            setAuthor({
-              firstName: data.firstName || "",
-              lastName: data.lastName || "",
-            });
-          }
-        } catch (err) {
-          console.error("Error fetching user profile:", err);
-        }
-      }
-    };
-    fetchUser();
-  }, []);
+  // The separate lookup of the author's name is gone: the server reads it from
+  // the token when the post is created, so the form no longer has to fetch a
+  // profile before it can submit one.
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -45,15 +25,11 @@ export default function QuestionForm() {
         .map((t) => t.trim())
         .filter((t) => t !== "");
 
-      await addDoc(collection(db, "articles"), {
-        uid: auth.currentUser ? auth.currentUser.uid : null,
+      await api.createPost({
         postType: "question",
         title,
         description,
         tags: tagsArray,
-        date: serverTimestamp(),
-        authorFirstName: author.firstName,
-        authorLastName: author.lastName,
       });
 
       alert("Your question has been submitted and saved!");

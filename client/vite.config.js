@@ -10,8 +10,12 @@ export default defineConfig({
     // server must not claim it too — the CRA setup did, which is defect D9.
     port: 5173,
     proxy: {
-      // The newsletter form posts to a relative path; forward it to Express in
-      // development. Replaces CRA's "proxy" field, which Vite does not read.
+      // The client only ever uses relative paths. In development they are
+      // forwarded to the Express process here; in the demo the same process
+      // serves both the built client and the API, so the same paths work with
+      // no proxy at all. That is what keeps a hard-coded host like D3's
+      // http://localhost:8888 out of the bundle.
+      "/api": "http://localhost:3000",
       "/subscribe": "http://localhost:3000",
     },
   },

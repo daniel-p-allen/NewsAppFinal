@@ -1,23 +1,18 @@
 import { useEffect, useState } from "react";
-import { collection, query, orderBy, limit, getDocs, where } from "firebase/firestore";
-import { db } from "../firebase";
+import { api } from "../api";
 import ArticleCard from "./ArticleCard";
 
-// This section displays up to 3 recent article cards from Firestore
+// This section displays the four most recent article cards.
 export default function FeaturedArticlesSection() {
   const [articles, setArticles] = useState([]);
 
   useEffect(() => {
     const fetchArticles = async () => {
       try {
-        const q = query(
-          collection(db, "articles"),
-          where("postType", "==", "article"),
-          orderBy("date", "desc"),
-          limit(4)
-        );
-        const snap = await getDocs(q);
-        setArticles(snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+        // The ordering and the limit of four moved to the server; the query
+        // that expressed them here was a Firestore one.
+        const { posts } = await api.listPosts({ postType: "article", limit: 4 });
+        setArticles(posts);
       } catch (err) {
         console.error("Error fetching articles:", err);
       }

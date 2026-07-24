@@ -1,8 +1,7 @@
 // src/pages/ArticleDetailPage.jsx
 import { useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { api } from "../api";
 import ReactMarkdown from "react-markdown";
 
 // This page shows the full content of one article, including Markdown rendering.
@@ -14,13 +13,12 @@ export default function ArticleDetailPage() {
   useEffect(() => {
     const fetchArticle = async () => {
       try {
-        const ref = doc(db, "articles", id);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          setArticle({ id: snap.id, ...snap.data() });
-        }
+        const { post } = await api.getPost(id);
+        setArticle(post);
       } catch (err) {
-        console.error("Error fetching article:", err);
+        // A missing article is a 404, which arrives here as a thrown error;
+        // the render below already handles article staying null.
+        if (err.status !== 404) console.error("Error fetching article:", err);
       } finally {
         setLoading(false);
       }

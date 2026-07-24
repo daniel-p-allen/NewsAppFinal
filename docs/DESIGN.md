@@ -306,8 +306,21 @@ red.
   untouched. 34 API tests, all green; six mutants planted in a scratch copy and all six
   caught. Verified booting with **no environment variables at all**: it serves seeded
   articles and returns 401 on `/api/users`.
-- **M3 — Client swap.** `api.js` + `auth.js`, all call sites, Firebase removed.
-  **The irreversible step.**
+- **M3 — Client swap.** *(done 2026-07-24)* `api.js` + `auth.js`, all call sites, Firebase
+  removed from the source, `package.json` and `node_modules`. D12 and D13 fixed. 14 client
+  tests alongside the 34 API ones. Verified in a browser against real SQLite: seeded
+  content renders, sign-in works, and **a hard refresh of a protected route keeps the
+  session** rather than bouncing to `/login`.
+
+  The bundle fell from **507.61 kB gzipped to 334.17 kB** — Firebase was a third of it, and
+  that is the reduction M1 correctly declined to claim for itself.
+
+  Two things surfaced that the plan had not listed. `FindQuestion` filtered and sorted with
+  `q.date.toDate()`, a Firestore Timestamp method; against a plain number its guard
+  (`if (q.date?.toDate)`) would never hold, so the date filter and the sort would have
+  stopped working **in silence**. And `ArticleForm` never wrote an author at all, which is
+  why article cards had a blank byline — the server now fills it from the token, so the
+  fix came free with the swap.
 - **M4 — Payments** into the API, demo/real modes.
 - **M5 — Newsletter** into the API, demo/real modes.
 - **M6 — Folio finish.** `npm run demo`, README rewritten against the code, MIT `LICENSE`,
