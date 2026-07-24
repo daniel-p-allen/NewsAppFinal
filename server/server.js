@@ -12,6 +12,7 @@ import { authRoutes } from "./routes/auth.js";
 import { postRoutes } from "./routes/posts.js";
 import { userRoutes } from "./routes/users.js";
 import { checkoutRoutes } from "./routes/checkout.js";
+import { statsRoutes } from "./routes/stats.js";
 import { subscribeRoutes } from "./routes/subscribe.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -38,6 +39,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/posts", postRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/checkout", checkoutRoutes);
+app.use("/api/stats", statsRoutes);
 app.use("/subscribe", subscribeRoutes);
 
 // Lets the client label itself honestly instead of offering features that
@@ -63,6 +65,19 @@ app.get(/^(?!\/api|\/subscribe).*/, (req, res, next) => {
   res.sendFile(path.join(clientDist, "index.html"), (err) => {
     if (err) next();
   });
+});
+
+// Catch-all error handler. Any throw a route did not handle itself arrives
+// here, so the response is a clean JSON 500 instead of Express's default page,
+// which prints a stack trace. The detail is logged server-side, never sent to
+// the client — the same rule the rest of the API follows. Must be registered
+// last, after every route, and must take four arguments for Express to treat
+// it as error middleware.
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  console.error("Unhandled error:", err?.message);
+  if (res.headersSent) return;
+  res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
 // Imported by the tests, which start this file as a real process; only run
