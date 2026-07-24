@@ -1,5 +1,6 @@
 // client/src/components/SignUpInsider.jsx
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useCurrentUser } from "../auth";
 import ApiCallPreview from "./ApiCallPreview";
@@ -13,6 +14,7 @@ export default function SignUpInsider() {
   const [loading, setLoading] = useState(false);
 
   const { user } = useCurrentUser();
+  const location = useLocation();
 
   // Prefill from the signed-in user. The Firestore lookup and its displayName
   // fallback are gone: the session already carries the name and address, so
@@ -22,6 +24,15 @@ export default function SignUpInsider() {
     setLastName(user?.lastName ?? "");
     setEmail(user?.email ?? "");
   }, [user]);
+
+  // The footer is part of the shared Layout, so this one component instance
+  // lives across every page. Without this, a success message and its demo
+  // panel stayed open after navigating to an unrelated page. Clear them on
+  // each route change.
+  useEffect(() => {
+    setMessage({ text: "", type: "" });
+    setDemo(null);
+  }, [location.pathname]);
 
   const handleSubscribe = async () => {
     setMessage({ text: "", type: "" });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import ArticleCard from "./ArticleCard";
 
@@ -32,7 +33,12 @@ export default function FeaturedArticlesSection() {
           <ArticleCard key={item.id} {...item} />
         ))}
       </div>
-      <button className="mt-4 px-4 py-2 bg-gray-300 rounded">See all articles (inactive)</button>
+      <Link
+        to="/articles"
+        className="inline-block mt-4 px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+      >
+        See all articles
+      </Link>
     </section>
   );
 }

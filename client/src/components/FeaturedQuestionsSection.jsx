@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import QuestionCard from "./QuestionCard";
 
@@ -33,7 +34,12 @@ export default function FeaturedQuestionsSection() {
           <QuestionCard key={q.id} {...q} />
         ))}
       </div>
-      <button className="mt-4 px-4 py-2 bg-gray-300 rounded">See all questions (inactive)</button>
+      <Link
+        to="/find-question"
+        className="inline-block mt-4 px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+      >
+        See all questions
+      </Link>
     </section>
   );
 }

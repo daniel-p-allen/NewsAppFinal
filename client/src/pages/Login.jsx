@@ -1,7 +1,6 @@
 // src/pages/Login.jsx
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { api } from "../api";
 import { signIn, signOut, useCurrentUser } from "../auth";
 
 export default function Login() {
@@ -9,40 +8,18 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
-  const [users, setUsers] = useState([]);
 
   const { user, loading } = useCurrentUser();
   const isAdmin = Boolean(user?.isAdmin);
 
   const navigate = useNavigate();
 
-  // D1 and D2, the two worst defects in this repository, were both here.
-  //
-  // This effect used to run unconditionally on mount and fetch the entire
-  // users collection — so every visitor to /login, signed in or not, received
-  // every registered user's name and email address, and the page rendered the
-  // names. Administrator status was decided by comparing the signed-in address
-  // to the string "admin@admin.com", in the browser.
-  //
-  // The list is now an administrators-only endpoint. The check below only
-  // decides whether to bother asking; a non-administrator who calls it anyway
-  // gets a 403 from the server, which is where the decision actually lives.
-  useEffect(() => {
-    if (!isAdmin) {
-      setUsers([]);
-      return;
-    }
-
-    const fetchUsers = async () => {
-      try {
-        const { users } = await api.listUsers();
-        setUsers(users);
-      } catch (e) {
-        console.error("Error loading users", e.message);
-      }
-    };
-    fetchUsers();
-  }, [isAdmin]);
+  // D1 and D2, the two worst defects in this repository, were both here: this
+  // page used to fetch the entire users collection on mount — before anyone had
+  // signed in — and render every name and email, and it decided admin by
+  // comparing an email string in the browser. User management is now its own
+  // admin-guarded page at /admin/users, reached from the nav, and the list is
+  // an administrators-only endpoint the server enforces.
 
   // Handle login form submission
   const handleSubmit = async (e) => {
@@ -62,25 +39,6 @@ export default function Login() {
     navigate("/login"); // Stay on login page after sign-out
   };
 
-  // Handle user deletion
-  const handleDeleteUser = async (userId, firstName) => {
-    const confirmed = window.confirm(
-      `Do you want to remove ${firstName} and associated data?`
-    );
-    if (!confirmed) return;
-
-    try {
-      // The server checks the caller is an administrator, and the user's posts
-      // go with them through a foreign key. The old version logged "Deleted
-      // posts for user" without deleting any.
-      await api.deleteUser(userId);
-      setUsers(users.filter((u) => u.id !== userId));
-    } catch (error) {
-      console.error("Error deleting user", error.message);
-      alert(error.message || "Could not delete user.");
-    }
-  };
-
   if (loading) {
     return <p className="p-6 text-gray-500">Loading…</p>;
   }
@@ -97,7 +55,10 @@ export default function Login() {
           </p>
           {isAdmin && (
             <p className="text-blue-600 font-semibold">
-              You are logged in as Admin.
+              You are logged in as Admin.{" "}
+              <Link to="/admin/users" className="underline">
+                Manage users
+              </Link>
             </p>
           )}
           <button
@@ -168,26 +129,6 @@ export default function Login() {
             </Link>
           </p>
         </>
-      )}
-
-      {/* User management — administrators only, and only ever rendered for one */}
-      {isAdmin && (
-        <div className="mt-6">
-          <h2 className="text-lg font-bold mb-2">User Mgmt.</h2>
-          <ul>
-            {users.map((u) => (
-              <li key={u.id} className="flex justify-between items-center mb-1">
-                <span>{u.firstName}</span>
-                <button
-                  onClick={() => handleDeleteUser(u.id, u.firstName)}
-                  className="text-red-500 hover:text-red-700"
-                >
-                  X
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
     </div>
   );

@@ -72,8 +72,12 @@ export default function ArticleForm() {
 
       navigate("/");
     } catch (err) {
-      console.error("Error saving article:", err);
-      alert("Error saving article. Check console.");
+      if (err.sessionExpired) {
+        alert("Your session has expired. Please log in again.");
+        navigate("/login");
+      } else {
+        alert(err.message || "Could not save your article. Please try again.");
+      }
     } finally {
       setLoading(false);
     }

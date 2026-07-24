@@ -25,7 +25,15 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
   // An expired or invalid token means the stored session is worthless. Drop it
   // rather than leaving the app in a state where it believes it is signed in
   // and every request quietly fails.
-  if (res.status === 401 && auth) clearSession();
+  if (res.status === 401 && auth) {
+    clearSession();
+    const expired = new Error(
+      "Your session has expired. Please log in again."
+    );
+    expired.status = 401;
+    expired.sessionExpired = true;
+    throw expired;
+  }
 
   if (res.status === 204) return null;
 
@@ -94,6 +102,10 @@ export const api = {
   // request, successPath } describing the call a keyed server would have made.
   // The client sends nothing about the price — the server owns it (D5).
   checkout: () => request("/api/checkout", { method: "POST", auth: true }),
+
+  // Real community and personal counts for the dashboard. Replaces the
+  // hardcoded numbers that were defect D14.
+  stats: () => request("/api/stats", { auth: true }),
 
   // --- everything else ----------------------------------------------------
   // Which integrations have keys. Booleans only — never a key.

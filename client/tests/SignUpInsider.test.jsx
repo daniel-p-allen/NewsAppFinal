@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 
 import { mockApi } from "./helpers.jsx";
 
@@ -17,7 +18,13 @@ describe("SignUpInsider", () => {
     const { default: SignUpInsider } = await import(
       "../src/components/SignUpInsider.jsx"
     );
-    return render(<SignUpInsider />);
+    // SignUpInsider reads useLocation to clear its state on navigation, so it
+    // needs a router in the test just as it has one in the app.
+    return render(
+      <MemoryRouter>
+        <SignUpInsider />
+      </MemoryRouter>
+    );
   }
 
   async function fillAndSubmit() {

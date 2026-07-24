@@ -52,19 +52,23 @@ describe("Login", () => {
     expect(screen.queryByText("User Mgmt.")).not.toBeInTheDocument();
   });
 
-  it("shows user management to an administrator", async () => {
+  it("offers an administrator a link to user management", async () => {
+    // The user list itself moved to its own admin-guarded page (/admin/users);
+    // the login page no longer fetches or renders it, it just links there.
     localStorage.setItem("devdeakin.token", "an-admin-token");
-    mockApi({
+    const { calls } = mockApi({
       "GET /api/auth/me": { body: { user: adminUser } },
-      "GET /api/users": { body: { users: [demoUser, adminUser] } },
     });
 
     await renderLogin();
 
     await waitFor(() =>
-      expect(screen.getByText("User Mgmt.")).toBeInTheDocument()
+      expect(screen.getByText("You are logged in as Admin.")).toBeInTheDocument()
     );
-    expect(screen.getByText("You are logged in as Admin.")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Manage users" });
+    expect(link).toHaveAttribute("href", "/admin/users");
+    // And it must not fetch the user list here any more.
+    expect(calls.some((c) => c.path.startsWith("/api/users"))).toBe(false);
   });
 
   it("signs a user in and stores the session", async () => {

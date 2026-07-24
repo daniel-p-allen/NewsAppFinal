@@ -42,8 +42,14 @@ export default function QuestionForm() {
       // Redirect to home
       navigate("/");
     } catch (err) {
-      console.error("Error saving question:", err);
-      alert("Error saving question. Check console.");
+      // An expired session gets a clear message and a route to fix it, rather
+      // than the old generic "Check console." A real failure keeps the form.
+      if (err.sessionExpired) {
+        alert("Your session has expired. Please log in again.");
+        navigate("/login");
+      } else {
+        alert(err.message || "Could not save your question. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
