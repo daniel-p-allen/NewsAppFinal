@@ -40,10 +40,8 @@ Thumbs.db
 *.tmp
 *.swp
 
-# Lockfiles (optional if you don't want to commit them)
-package-lock.json
-yarn.lock
-pnpm-lock.yaml
+# Lockfiles are committed: CI installs with `npm ci`, which requires them,
+# and a reviewer's install should resolve exactly the tree that was tested.
 
 
 # Local Netlify folder
